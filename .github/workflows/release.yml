@@ -15,7 +15,8 @@ on:
           - major
 
 permissions:
-  contents: write
+  contents: read
+  id-token: write # Required to get the app token.
 
 concurrency:
   group: release
@@ -28,16 +29,23 @@ jobs:
       name: automation
       deployment: false
     steps:
+      - name: Get Open Source Release Bot token
+        id: app-token
+        uses: apify/actions/get-github-app-token@fdcde7e606040a4668377b94402d43f37acd5b19 # v1.15.0
+        with:
+          app: apify-open-source-release-bot
+          permissions: |
+            contents: write
       - uses: actions/checkout@v4
         with:
           ref: main
           # An org ruleset requires the Apify pull request toolkit workflow on main, so a push
-          # authenticated as github-actions is rejected. The service account is a ruleset bypass
-          # actor; every apify repo releases through this token.
-          token: ${{ secrets.APIFY_SERVICE_ACCOUNT_GITHUB_TOKEN }}
+          # authenticated as github-actions is rejected. The Open Source Release Bot is a ruleset
+          # bypass actor, so the push goes through its token.
+          token: ${{ steps.app-token.outputs.token }}
       - name: Bump version, tag, and release
         env:
-          GH_TOKEN: ${{ secrets.APIFY_SERVICE_ACCOUNT_GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           MANIFEST=.claude/.claude-plugin/plugin.json
           CURRENT=$(jq -er '.version' "$MANIFEST")
